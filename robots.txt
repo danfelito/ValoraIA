@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /functions/
+Disallow: /cuenta.html
+Disallow: /profesional.html
+Disallow: /operaciones.html
+Disallow: /solicitud.html
+Disallow: /servicios.html
+
+Sitemap: https://valoraia.circulointernacionalveracruz.org/sitemap.xml
