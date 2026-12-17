@@ -4,3 +4,17 @@
 
 .price-tag{background:linear-gradient(135deg,#111,#26070b)}.price-tag span{color:#ffffffaa}.invoice-box,.invoice-result{background:#171717}.progress-item.active{background:#ed1c2e20;color:#ff9ca4}
 .commercial-product{border-color:#ffffff24;background:#111;color:#fff}.commercial-product .eyebrow{color:#ed1c2e}.commercial-product .check-list li{color:#fff}
+
+/* Checklist de validación técnica de Openpay: logotipos, leyenda y estados del pago */
+.payment-trust{display:grid;gap:10px;margin:20px 0 14px;padding:16px 18px;border:1px solid #ffffff24;border-radius:14px;background:#171717;color:#fff}
+.trust-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.trust-label{font-size:.9rem;color:#ffffffcc}
+.card-brands{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.brand{display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 10px;border-radius:6px;background:#fff;font-weight:900;letter-spacing:.02em;font-size:.78rem}
+.brand.visa{color:#1a1f71;font-style:italic;font-size:1rem}
+.brand.mastercard{position:relative;color:#231f20;padding-left:8px}.brand.mastercard i{display:inline-block;width:16px;height:16px;border-radius:50%;background:#eb001b}.brand.mastercard i+i{margin-left:-9px;background:#f79e1b;opacity:.9}.brand.mastercard b{margin-left:4px;font-size:.78rem}
+.brand.amex{background:#2e77bc;color:#fff;font-size:.62rem;line-height:1;text-align:center;max-width:92px}
+.openpay-mark{display:inline-flex;align-items:center;padding:6px 12px;border-radius:6px;background:#fff}.openpay-mark img{display:block;height:30px;width:auto}
+.trust-legend,.trust-policy{margin:0;font-size:.88rem;line-height:1.5;color:#ffffffcc}.trust-policy{color:#ffffffaa}
+.status-icon.ok{background:#1e7a4d;color:#fff}.status-icon.error{background:#b3261e;color:#fff}.status-icon.wait{background:#5b5b5b;color:#fff}
+#retry-payment{margin-top:6px}

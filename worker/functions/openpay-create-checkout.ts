@@ -68,18 +68,20 @@ export default (async(req:Request)=>{
   const amount=testMode?1:Number(row.payment_amount);
   if(!Number.isFinite(amount)||amount<=0||row.payment_currency!=="MXN") return json({error:"El monto de la solicitud no es válido."},409);
   if(!testMode&&Number(settings?.commercial_price)!==amount) return json({error:"El precio cambió desde que se creó la solicitud. Inicia una nueva."},409);
-  if(row.payment_checkout_url&&row.payment_checkout_created_at){
+  // Tras un rechazo o cancelación siempre se crea una liga nueva con otra orden: la anterior ya se usó.
+  const retry=["failed","cancelled"].includes(row.payment_status);
+  if(!retry&&row.payment_checkout_url&&row.payment_checkout_created_at){
     if(Number(row.payment_amount)!==amount) return json({error:"Esta solicitud ya tiene una liga con otro monto."},409);
     if(Date.now()-new Date(row.payment_checkout_created_at).getTime()<30*60*1000) return json({checkout_url:row.payment_checkout_url,reused:true});
   }
-  const orderId=`VAL-${requestId}`.slice(0,100); const names=splitName(row.client_name||"");
+  const orderId=(row.payment_checkout_url?`VAL-${requestId}-${Date.now().toString(36)}`:`VAL-${requestId}`).slice(0,100); const names=splitName(row.client_name||"");
   const publicUrl=(Deno.env.get("VALORAIA_PUBLIC_URL")||"https://valoraia.onrender.com").replace(/\/$/,"");
-  const redirectUrl=`${publicUrl}/servicios.html?tipo=comercial&pago=regreso&solicitud=${encodeURIComponent(requestId)}`;
+  const redirectUrl=`${publicUrl}/servicios.html?tipo=comercial&pago=regreso&solicitud=${encodeURIComponent(requestId)}${testMode?"&prueba=1":""}`;
   const payload={amount:amount.toFixed(2),currency:"MXN",description:`Opinión de valor comercial ${row.valuation_cases?.folio||"ValoraIA"}`,order_id:orderId,customer:{...names,email:row.client_email,phone_number:row.client_phone||undefined},redirect_url:redirectUrl};
   const response=await fetch(`${base}/v1/${merchant}/checkouts`,{method:"POST",headers:{Authorization:`Basic ${btoa(`${privateKey}:`)}`,"Content-Type":"application/json"},body:JSON.stringify(payload)});
   const result=await response.json(); if(!response.ok) throw new Error(result?.description||result?.message||"Openpay rechazó la creación del checkout");
   const checkoutUrl=result.checkout_link||result.payment_method?.url; if(!checkoutUrl) throw new Error("Openpay no devolvió la liga de pago");
-  const update=await admin.from("service_requests").update({payment_provider:"openpay",payment_amount:amount,payment_reference:orderId,payment_checkout_url:checkoutUrl,payment_checkout_created_at:new Date().toISOString(),payment_error:null,...(testMode?{intake_data:{...(row.intake_data||{}),internal_test:true}}:{})}).eq("id",requestId);
+  const update=await admin.from("service_requests").update({payment_provider:"openpay",payment_amount:amount,payment_reference:orderId,payment_checkout_url:checkoutUrl,payment_checkout_created_at:new Date().toISOString(),payment_error:null,...(retry?{payment_status:"pending"}:{}),...(testMode?{intake_data:{...(row.intake_data||{}),internal_test:true}}:{})}).eq("id",requestId);
   if(update.error) throw update.error;
   return json({checkout_url:checkoutUrl,request_id:requestId,amount,currency:"MXN",environment});
  }catch(error){console.error(error);return json({error:error instanceof Error?error.message:"Error inesperado"},500)}

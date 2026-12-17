@@ -1,6 +1,7 @@
 import { createClient } from "../compat.ts";
 import { check, inputSnapshot } from "../shared/report-inputs.ts";
 import { REPORT_VERSION } from "../shared/commercial-core.ts";
+import { applyCharge, belongsToRequest, getCharge, latestChargeForOrder, openpayContext } from "../shared/openpay.ts";
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Content-Type": "application/json", "Cache-Control": "no-store" };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: cors });
 export default (async (req: Request) => {
@@ -14,10 +15,26 @@ export default (async (req: Request) => {
     const result = await client.auth.getUser();
     if (result.error || !result.data.user) return json({ error: "Sesión inválida" }, 401);
     const admin = createClient(url, secret, { auth: { persistSession: false } });
-    const id = String((await req.json()).request_id || "");
-    const row = check(await admin.from("service_requests").select("*,valuation_cases(*)").eq("id", id).single());
+    const body = await req.json();
+    const id = String(body.request_id || ""), transactionId = String(body.transaction_id || "").trim();
+    let row = check(await admin.from("service_requests").select("*,valuation_cases(*)").eq("id", id).single());
     if (row.valuation_cases?.organization_id !== row.organization_id) return json({error:"La solicitud no corresponde al expediente"},409);
     if (row.created_by !== result.data.user.id) return json({ error: "Sin acceso" }, 403);
+    // Al regresar de Openpay (incluido 3D Secure) se confirma el cargo directamente con Openpay,
+    // sin esperar el aviso del webhook, para mostrar de inmediato si fue aceptado o rechazado.
+    if (row.service_type === "commercial" && row.payment_provider === "openpay" && row.payment_reference && !["paid", "refunded"].includes(row.payment_status)) {
+      try {
+        const ctx = await openpayContext(admin, row.organization_id);
+        if (ctx) {
+          let charge = transactionId && /^[a-z0-9]{6,64}$/i.test(transactionId) ? await getCharge(ctx, transactionId).catch(() => null) : null;
+          if (!charge || !belongsToRequest(charge.order_id, row)) charge = await latestChargeForOrder(ctx, row.payment_reference);
+          if (charge && belongsToRequest(charge.order_id, row)) {
+            await applyCharge(admin, row, charge, "");
+            row = check(await admin.from("service_requests").select("*,valuation_cases(*)").eq("id", id).single());
+          }
+        }
+      } catch (error) { console.error("openpay-sync", error); }
+    }
     const report = check(await admin.from("commercial_reports").select("report_data,error_message").eq("request_id", id).maybeSingle());
     let downloadUrl: string | null = null;
     if (row.service_type === "commercial" && row.payment_status === "paid" && row.document_storage_path && row.document_storage_path.startsWith(row.organization_id + "/" + row.case_id + "/commercial/")) {
