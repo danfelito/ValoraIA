@@ -30,7 +30,7 @@
       <div class="trust-row"><span class="trust-label">Tarjeta de crédito o débito</span><span class="card-brands" aria-label="Tarjetas aceptadas: Visa, Mastercard y American Express"><span class="brand visa">VISA</span><span class="brand mastercard"><i></i><i></i><b>Mastercard</b></span><span class="brand amex">AMERICAN EXPRESS</span></span></div>
       <div class="trust-row"><span class="trust-label">Transacciones realizadas vía</span><span class="openpay-mark"><img src="assets/pagos/openpay-logo.svg" alt="Openpay by BBVA" width="138" height="34"></span></div>
       <p class="trust-legend">Algunos pagos se procesarán con la pasarela de pagos de Openpay. Tus pagos se realizan de forma segura con encriptación de 256 bits.</p>
-      <p class="trust-policy">Pago único con tarjeta, en una sola exhibición. Una vez confirmado el pago no hay reembolsos ni devoluciones, porque el documento se genera en ese momento.</p>
+      <p class="trust-policy">Pago único con tarjeta, en una sola exhibición. Una vez confirmado el pago no hay reembolsos ni devoluciones, porque el documento se genera en ese momento. Consulta los <a href="terminos.html#pagos" target="_blank" rel="noopener">términos y condiciones</a>.</p>
     </div>`;
   }
 

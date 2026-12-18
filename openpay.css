@@ -18,3 +18,9 @@
 .trust-legend,.trust-policy{margin:0;font-size:.88rem;line-height:1.5;color:#ffffffcc}.trust-policy{color:#ffffffaa}
 .status-icon.ok{background:#1e7a4d;color:#fff}.status-icon.error{background:#b3261e;color:#fff}.status-icon.wait{background:#5b5b5b;color:#fff}
 #retry-payment{margin-top:6px}
+
+/* Página de términos y condiciones */
+.terms { max-width: 760px; margin: 24px auto; line-height: 1.6; }
+.terms h1 { margin-top: 0; }
+.terms h2 { font-size: 1.1rem; margin: 22px 0 6px; }
+.trust-policy a { color: inherit; text-decoration: underline; }
