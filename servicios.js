@@ -16,6 +16,8 @@
   const service = requestedType === 'profesional' ? 'professional' : 'commercial';
   const redirectUrl = `${location.origin}/servicios.html?tipo=${service === 'professional' ? 'profesional' : 'comercial'}`;
 
+  const ESTADOS = ['Aguascalientes', 'Baja California', 'Baja California Sur', 'Campeche', 'Chiapas', 'Chihuahua', 'Ciudad de México', 'Coahuila', 'Colima', 'Durango', 'Estado de México', 'Guanajuato', 'Guerrero', 'Hidalgo', 'Jalisco', 'Michoacán', 'Morelos', 'Nayarit', 'Nuevo León', 'Oaxaca', 'Puebla', 'Querétaro', 'Quintana Roo', 'San Luis Potosí', 'Sinaloa', 'Sonora', 'Tabasco', 'Tamaulipas', 'Tlaxcala', 'Veracruz', 'Yucatán', 'Zacatecas'];
+
   let session = null;
   let last = null;
   let quickProfile = null;
@@ -168,8 +170,8 @@
             <div class="field"><label>Tipo de inmueble *</label><select name="property_type" required><option value="">Selecciona</option><option value="casa">Casa</option><option value="departamento">Departamento</option><option value="terreno">Terreno</option><option value="local_comercial">Local comercial</option><option value="bodega">Bodega</option><option value="oficina">Oficina</option><option value="rancho">Rancho / finca</option><option value="industrial">Industrial</option><option value="otro">Otro</option></select></div>
             <div class="field"><label>Subtipo o uso</label><input name="property_subtype" placeholder="Ej. residencial, agrícola, ganadero"></div>
             <div class="field full"><label>Dirección completa *</label><input name="address_line" required></div>
-            <div class="field"><label for="f-region">Estado *</label><input id="f-region" name="region" list="mx-estados" autocomplete="address-level1" placeholder="Ej. Veracruz" required></div>
-            <div class="field"><label for="f-municipality">Municipio *</label><input id="f-municipality" name="municipality" autocomplete="address-level2" placeholder="Ej. Boca del Río" required></div>
+            <div class="field"><label for="f-region">Estado *</label><select id="f-region" name="region" autocomplete="address-level1" required><option value="">Selecciona</option>${ESTADOS.map(e => `<option>${e}</option>`).join('')}</select></div>
+            <div class="field"><label for="f-municipality">Municipio o alcaldía *</label><input id="f-municipality" name="municipality" autocomplete="address-level2" placeholder="Ej. Guadalajara" required></div>
             <div class="field"><label>Localidad / colonia</label><input name="locality"></div>
             <div class="field"><label>Código postal</label><input name="postal_code" inputmode="numeric" maxlength="5" autocomplete="postal-code"></div>
             <div class="field"><label for="f-land">Terreno (m²)<span data-req="land"></span></label><input id="f-land" name="land_area_m2" type="number" min="0" step="0.01" inputmode="decimal"></div>
@@ -196,7 +198,6 @@
       <section id="upload" class="card hidden upload-card"></section>`;
 
     document.getElementById('request').onsubmit = submit;
-    document.getElementById('request').insertAdjacentHTML('beforeend', '<datalist id="mx-estados"><option value="Aguascalientes"><option value="Baja California"><option value="Baja California Sur"><option value="Campeche"><option value="Chiapas"><option value="Chihuahua"><option value="Ciudad de México"><option value="Coahuila"><option value="Colima"><option value="Durango"><option value="Estado de México"><option value="Guanajuato"><option value="Guerrero"><option value="Hidalgo"><option value="Jalisco"><option value="Michoacán"><option value="Morelos"><option value="Nayarit"><option value="Nuevo León"><option value="Oaxaca"><option value="Puebla"><option value="Querétaro"><option value="Quintana Roo"><option value="San Luis Potosí"><option value="Sinaloa"><option value="Sonora"><option value="Tabasco"><option value="Tamaulipas"><option value="Tlaxcala"><option value="Veracruz"><option value="Yucatán"><option value="Zacatecas"></datalist>');
     wireAreaRequirement();
     restoreDraft();
   }

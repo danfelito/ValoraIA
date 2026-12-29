@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --experimental-strip-types --experimental-loader ./tests/runtime-loader.mjs --test tests/commercial.test.ts tests/client-access.test.mjs tests/flow.test.mjs tests/intake-upload.test.mjs tests/flow-emails.test.mjs tests/openpay.test.ts"
+    "test": "node --experimental-strip-types --experimental-loader ./tests/runtime-loader.mjs --test tests/commercial.test.ts tests/client-access.test.mjs tests/flow.test.mjs tests/intake-upload.test.mjs tests/flow-emails.test.mjs tests/openpay.test.ts tests/geo.test.mjs"
   },
   "dependencies": {
     "pdf-lib": "^1.17.1"

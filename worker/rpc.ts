@@ -1,5 +1,6 @@
 // Funciones que antes eran RPC de Postgres (security definer). Validan la sesión y trabajan
 // con permisos de servidor sobre D1.
+import { canonicalRegion, appraiserCoverage } from "./shared/geo.ts";
 import type { Row } from "./schema.ts";
 import { uuid, now } from "./schema.ts";
 import { client } from "./db.ts";
@@ -39,6 +40,7 @@ export async function runRpc(env: Env, policy: Policy, name: string, args: Row):
       const mx = new Date(d.getTime() - 6 * 3600000); // folio con hora de México
       const folio = `VAL-${mx.getUTCFullYear()}${pad(mx.getUTCMonth() + 1)}${pad(mx.getUTCDate())}-${pad(mx.getUTCHours())}${pad(mx.getUTCMinutes())}${pad(mx.getUTCSeconds())}-${uuid().replace(/-/g, "").slice(0, 6).toUpperCase()}`;
       const commercial = svc === "commercial";
+      payload.region = canonicalRegion(payload.region); // "CDMX" y "Distrito Federal" se guardan como Ciudad de México
       const c = check(await db.from("valuation_cases").insert({ organization_id: org, folio, title: payload.title || "Solicitud " + folio,
         purpose: commercial ? "opinion_valor_comercial" : "avaluo_profesional", property_type: ptype, status: "draft", country_code: payload.country_code || "MX",
         region: str(payload.region), municipality: str(payload.municipality), locality: str(payload.locality), coverage_level: "assisted",
@@ -69,6 +71,7 @@ export async function runRpc(env: Env, policy: Policy, name: string, args: Row):
         "construction_year", "conservation_state", "property_notes", "comparison_area_basis", "subject_listing_url", "asking_price"];
       const f: Row = Object.fromEntries(Object.entries(args.p_fields || {}).filter(([k]) => allowed.includes(k)));
       if (String(f.address_line || "").trim().length < 5 || !String(f.region || "").trim() || !String(f.municipality || "").trim()) throw new RpcError("Completa dirección, estado y municipio");
+      f.region = canonicalRegion(f.region);
       const built = num(f.built_area_m2), land = num(f.land_area_m2);
       const basis = String(f.comparison_area_basis || r.intake_data?.comparison_area_basis || "auto");
       if (!["auto", "land", "built"].includes(basis)) throw new RpcError("Base de comparación no válida");
@@ -92,12 +95,15 @@ export async function runRpc(env: Env, policy: Policy, name: string, args: Row):
       const r = check(await db.from("service_requests").select("*").eq("id", args.p_request_id).maybeSingle());
       if (!r || r.service_type !== "professional") return { assigned: false, reason: "Solicitud no profesional" };
       if (r.created_by !== user && !(await policy.hasRole(r.organization_id, ["owner", "admin"]))) throw new RpcError("No tienes permiso para asignar este expediente", 403);
-      const list: Row[] = check(await db.from("appraisers").select("*").eq("organization_id", r.organization_id).eq("active", true)) || [];
+      const place = check(await db.from("valuation_cases").select("*").eq("id", r.case_id).single());
+      const active: Row[] = check(await db.from("appraisers").select("*").eq("organization_id", r.organization_id).eq("active", true)) || [];
+      // Primero la zona: un perito con regiones registradas sólo recibe expedientes de esas regiones.
+      const zone = (a: Row) => appraiserCoverage(a.regions, place), list = active.filter(a => zone(a) >= 0);
       const score = (a: Row) => ((a.property_types || []).includes(r.property_type) ? 60 : 0) + ((a.specialties || []).includes(r.property_subtype || "") ? 25 : 0) + (a.priority || 0) / 10;
-      list.sort((a, b) => score(b) - score(a) || (b.priority || 0) - (a.priority || 0) || String(a.created_at).localeCompare(String(b.created_at)));
+      list.sort((a, b) => zone(b) - zone(a) || score(b) - score(a) || (b.priority || 0) - (a.priority || 0) || String(a.created_at).localeCompare(String(b.created_at)));
       const a = list[0];
-      if (!a) return { assigned: false, reason: "No hay peritos activos" };
-      const s = score(a), reason = "Coincidencia por tipo de inmueble y especialidad; prioridad " + a.priority, conf = Math.min(1, s / 95);
+      if (!a) return { assigned: false, reason: active.length ? "No hay perito con cobertura en " + [place.municipality, place.region].filter(Boolean).join(", ") : "No hay peritos activos" };
+      const s = score(a), reason = ["Sin zona registrada", "Cobertura nacional", "Cobertura en el estado", "Cobertura en el municipio"][zone(a)] + "; coincidencia por tipo de inmueble y especialidad; prioridad " + a.priority, conf = Math.min(1, s / 95);
       const asg = check(await db.from("appraiser_assignments").upsert({ organization_id: r.organization_id, request_id: r.id, appraiser_id: a.id, status: "assigned",
         score: s, confidence: conf, reason, assigned_by: "ai" }, { onConflict: "request_id,appraiser_id" }).select().single());
       check(await db.from("service_requests").update({ assigned_appraiser_id: a.id, status: "assigned", routing_reason: reason, routing_confidence: conf, routed_at: now() }).eq("id", r.id));

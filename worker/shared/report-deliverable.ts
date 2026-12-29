@@ -5,6 +5,7 @@ import { REPORT_VERSION } from "./commercial-core.ts";
 import { validEvidence } from "./commercial-evidence.ts";
 import { costSummary } from "./market-search.ts";
 import type { Row } from "./commercial-core.ts";
+import { canonicalRegion } from "./geo.ts";
 
 export function reviewReason(message:string,stage:string) {
   if (/tres comparables|dispersión|superficie|discrepancias|conflictos documentales/.test(message)) return message;
@@ -119,6 +120,8 @@ export async function deliverablePdf(data:Row,brand:Row={}):Promise<Uint8Array> 
   const channelText=channels.length>1?channels.slice(0,-1).join(', ')+' y '+channels.at(-1):channels[0];
   const age=has(s.construction_year)?new Date().getFullYear()-Number(s.construction_year):null;
   const nList=est.listings?.length||0, nUsed=fromSales?nList+(est.saleCount||0):nList;
+  // El equipo de Círculo atiende en persona en Veracruz; en otros estados el informe no ofrece visitas ni promoción.
+  const localTeam=canonicalRegion(s.region)==='Veracruz';
   const r=await Report.create({folio:data.folio,title:T.product,subtitle:T.product,
     footerNote:received?'Documento de seguimiento: el informe final se enviará por correo.':`${T.product} basada en el mercado inmobiliario. No sustituye un avalúo firmado por perito valuador.`},brand);
   r.cover({title:received?`Seguimiento de tu ${T.product.toLowerCase()}`:T.product,
@@ -217,19 +220,19 @@ export async function deliverablePdf(data:Row,brand:Row={}):Promise<Uint8Array> 
     r.cards([
       {title:'Renta de publicación',text:`Recomendamos publicar alrededor de ${M$(ask)} mensuales. Se mantiene dentro del rango de mercado y deja margen para negociar con el inquilino adecuado.`},
       {title:'Contrato y garantías',text:'Sugerimos contrato por escrito, depósito en garantía de uno o dos meses, investigación del inquilino y póliza jurídica para proteger tu ingreso.'},
-      {title:'Acompañamiento Círculo',text:'Nuestro equipo promueve tu inmueble en portales y redes, filtra prospectos, gestiona el contrato y puede administrar la renta por ti.'}]);
+      !localTeam?{title:'Momento de publicar',text:'Compara tu anuncio con los que ya están activos en la zona y actualízalo según las consultas que recibas.'}:{title:'Acompañamiento Círculo',text:'Nuestro equipo promueve tu inmueble en portales y redes, filtra prospectos, gestiona el contrato y puede administrar la renta por ti.'}]);
   } else if(hasValue){
     const ask=Math.min(round10k(est.value*1.05),est.high);
     r.cards([
       {title:'Precio de publicación',text:`Recomendamos publicar alrededor de ${M$(ask)}. Este precio se mantiene dentro del rango de mercado y deja un margen razonable para la negociación.`},
       {title:'Presentación del inmueble',text:'Fotografías profesionales, recorrido virtual y una descripción que resalte las mejoras hacen que el inmueble destaque frente a los comparables de la zona.'},
-      {title:'Acompañamiento Círculo',text:'Nuestro equipo puede promover tu inmueble en portales y redes, atender prospectos y acompañarte hasta la firma. Si requieres un avalúo para crédito o trámite, lo coordinamos con perito.'}]);
+      !localTeam?{title:'Momento de publicar',text:'Compara tu anuncio con los que ya están activos en la zona y actualízalo según las consultas que recibas.'}:{title:'Acompañamiento Círculo',text:'Nuestro equipo puede promover tu inmueble en portales y redes, atender prospectos y acompañarte hasta la firma. Si requieres un avalúo para crédito o trámite, lo coordinamos con perito.'}]);
     const rr=rentFromSale(data,est);
     if(rr){ r.h2('Valor agregado: tu inmueble en renta');
       r.callout(`Renta mensual estimada: ${M$(rr.value)}`,`Si prefieres rentarlo, de acuerdo con el mercado de renta de ${zone} tu inmueble podría rentarse entre ${M$(rr.low)} y ${M$(rr.high)} mensuales, considerando sus características y las de inmuebles parecidos de la zona.`,'neutral'); }
   } else if(!received) r.cards([
     {title:'Referencias adicionales',text:`Si conoces ${rent?'rentas':'ventas'} o anuncios recientes de inmuebles parecidos en la zona, compártelos y los integramos al análisis.`},
-    {title:'Visita de nuestro equipo',text:'Un asesor de Círculo Internacional puede visitar el inmueble para complementar la comparación.'},
+    ...(localTeam?[{title:'Visita de nuestro equipo',text:'Un asesor de Círculo Internacional puede visitar el inmueble para complementar la comparación.'}]:[]),
     {title:'Avalúo con perito',text:'Para crédito, juicio o trámite coordinamos un avalúo firmado por perito valuador.'}]);
   if(!received){
     r.h2('Metodología');
