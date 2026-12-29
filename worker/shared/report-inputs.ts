@@ -1,3 +1,4 @@
+import { countryOf } from "./geo.ts";
 type Row = Record<string, any>;
 
 export function check(result: Row) {
@@ -14,10 +15,12 @@ export async function loadSources(admin: any, request: Row): Promise<Row[]> {
     admin.from("documents").select("*").eq("case_id", request.case_id).order("uploaded_at"),
     admin.from("knowledge_sources").select("*").eq("organization_id", request.organization_id).neq("status", "archived").order("created_at"),
   ]);
+  // Los catálogos de la biblioteca son mexicanos: en Colombia sólo se usan los que digan Colombia.
+  const colombia = countryOf(request.valuation_cases?.country_code || request.intake_data?.country_code) === "CO";
   return [
     ...(check(intake) || []).map((row: Row) => ({ ...row, kind: "intake", title: row.file_name, bucket: "valuation-intake", organization_id: request.organization_id })),
     ...(check(cases) || []).map((row: Row) => ({ ...row, kind: "case", title: row.file_name, bucket: "valuation-documents", organization_id: request.organization_id })),
-    ...(check(knowledge) || []).map((row: Row) => ({ ...row, kind: "knowledge", bucket: "valuation-knowledge" })),
+    ...(check(knowledge) || []).filter((row: Row) => /colombia/i.test(row.title + " " + (row.category || "")) === colombia).map((row: Row) => ({ ...row, kind: "knowledge", bucket: "valuation-knowledge" })),
   ];
 }
 

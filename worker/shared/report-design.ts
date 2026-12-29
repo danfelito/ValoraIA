@@ -14,7 +14,7 @@ export const W = 612, H = 792, M = 50, CW = W - M * 2;
 // Helvetica estándar sólo admite WinAnsi: se sustituyen los caracteres que no existen.
 export const clean = (v: unknown) => String(v ?? "").replace(/[–—]/g, "-").replace(/[“”]/g, '"')
   .replace(/[‘’]/g, "'").replace(/…/g, "...").replace(/ /g, " ").replace(/²/g, "2").replace(/³/g, "3").replace(/[^\x0a\x20-\x7e\xa0-\xff]/g, "");
-export const money = (n: number, currency = "MXN") => new Intl.NumberFormat("es-MX", { style: "currency", currency, maximumFractionDigits: 0 }).format(n);
+export const money = (n: number, currency = "MXN") => new Intl.NumberFormat(currency === "COP" ? "es-CO" : "es-MX", { style: "currency", currency, maximumFractionDigits: 0 }).format(n);
 export const num = (n: number) => new Intl.NumberFormat("es-MX", { maximumFractionDigits: 0 }).format(n);
 
 export async function loadBrand(): Promise<Row> {

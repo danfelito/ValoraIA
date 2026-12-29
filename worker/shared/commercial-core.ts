@@ -3,6 +3,7 @@ export const PIPELINE_VERSION = "commercial-evidence-3";
 export const REPORT_VERSION = "commercial-report-5";
 export type Row = Record<string, any>;
 
+import { COUNTRIES, countryOf, sameMarket } from "./geo.ts";
 export function numberValue(value: unknown): number | null {
   if (value === null || value === undefined || value === "") return null;
   if (typeof value === "number") return Number.isFinite(value) ? value : null;
@@ -13,6 +14,7 @@ export function numberValue(value: unknown): number | null {
       ? text.replace(/,/g, "")
       : text.replace(/\./g, "").replace(",", ".");
   } else if (/^[+-]?\d{1,3}(,\d{3})+$/.test(text)) text = text.replace(/,/g, "");
+  else if (/^[+-]?\d{1,3}(\.\d{3}){2,}$/.test(text)) text = text.replace(/\./g, ""); // 450.000.000 (Colombia)
   else if (text.includes(",")) text = text.replace(",", ".");
   const n = Number(text);
   return Number.isFinite(n) ? n : null;
@@ -100,7 +102,9 @@ export function resolveSubject(property: Row, request: Row, documents: Row[], ad
     locality: caseRow.locality || intake.locality || "",
     municipality: caseRow.municipality || intake.municipality || "",
     region: caseRow.region || intake.region || "",
-    currency: caseRow.currency_code || request.payment_currency || "MXN",
+    country_code: countryOf(caseRow.country_code || intake.country_code),
+    // Moneda del inmueble, que puede ser distinta de la moneda en que se paga el servicio.
+    currency: countryOf(caseRow.country_code || intake.country_code) === "CO" ? COUNTRIES.CO.currency : caseRow.currency_code || request.payment_currency || "MXN",
     asking_price: numberValue(intake.asking_price),
     listing_url: canonicalUrl(intake.subject_listing_url),
     valuation_date: caseRow.valuation_date || new Date().toISOString().slice(0, 10),
@@ -187,7 +191,7 @@ export function selectComparables(subject: Row, inputs: Row[], retrievedUrls: st
     if (c.currency !== subject.currency) { reject(c, "Moneda diferente o no documentada"); continue; }
     if (mode === "rent" ? c.operation_type !== "rent" : (!["offer", "closed_sale"].includes(c.operation_type) || c.price_basis !== "total")) { reject(c, mode === "rent" ? "El dato no es una renta mensual" : "El dato es renta, costo, valor fiscal, rango agregado u otra referencia"); continue; }
     if (c.property_type !== subject.property_type) { reject(c, "Tipo de inmueble distinto"); continue; }
-    if (!sameLocation(c.region, subject.region) || !sameLocation(c.municipality, subject.municipality)) { reject(c, "Ubicación fuera del mercado definido"); continue; }
+    if (!sameMarket(c, subject, countryOf(subject.country_code))) { reject(c, "Ubicación fuera del mercado definido"); continue; }
     const adjacent = !!subject.locality && !sameLocation(c.locality, subject.locality);
     if (area / subject.area < 0.7 || area / subject.area > 1.3) { reject(c, "Superficie fuera del margen de selección de 30%"); continue; }
     if (c.is_subject === true || (subject.listing_url && c.url === subject.listing_url)) { reject(c, "Es la propiedad analizada"); continue; }
@@ -214,6 +218,7 @@ export function selectComparables(subject: Row, inputs: Row[], retrievedUrls: st
     if (subject.conservation_state && c.conservation_state && normalized(subject.conservation_state) !== normalized(c.conservation_state)) mismatch = "Estado de conservación distinto; necesita homologación justificada";
     const sy = numberValue(subject.construction_year), cy = numberValue(c.construction_year);
     if (sy !== null && cy !== null && Math.abs(sy - cy) > 15) mismatch = "Antigüedad demasiado diferente";
+    if (subject.estrato && c.estrato && numberValue(subject.estrato) !== numberValue(c.estrato)) mismatch = "Estrato distinto";
     if (mismatch) { reject(c, adjacent ? mismatch + "; además en otra colonia" : mismatch); continue; }
     const comparableKeys = ["bedrooms", "bathrooms", "parking_spaces", "construction_year", "conservation_state"];
     const declaredKeys = comparableKeys.filter((key) => subject[key] !== null && subject[key] !== undefined && subject[key] !== "");
@@ -296,7 +301,7 @@ export function contextualReferences(subject: Row, documents: Row[]): Row[] {
     return type === subject.property_type || (type === "terreno" && subject.land_area_m2)
       || (r.operation_type === "construction_cost" && type === subject.property_type);
   }).map((r) => ({
-    ...r, applicable_location: sameLocation(r.region, subject.region) && sameLocation(r.municipality, subject.municipality)
+    ...r, applicable_location: sameMarket(r, subject, countryOf(subject.country_code))
       && (!r.locality || sameLocation(r.locality, subject.locality)),
     treatment: r.operation_type === "construction_cost"
       ? "Contexto del enfoque de costos. Requiere modelo constructivo, alcance, factor regional y depreciación acreditados."
